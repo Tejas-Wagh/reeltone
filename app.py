@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reeltone: save YouTube videos and Instagram reels as MP4 or MP3. Built on yt-dlp and ffmpeg."""
 import json
+import os
 import re
 import shutil
 import sys
@@ -17,9 +18,9 @@ try:
 except ImportError:
     sys.exit("yt-dlp is missing. Install it with: python3 -m pip install -U yt-dlp")
 
-PORT = 8765
+PORT = 8765  # the Mac app uses any free port instead
 ROOT = Path(__file__).resolve().parent
-DOWNLOADS = ROOT / "downloads"
+DOWNLOADS = Path(os.environ.get("REELTONE_DOWNLOADS") or ROOT / "downloads")
 WORK = DOWNLOADS / ".work"
 STATIC = {
     "logo.svg": "image/svg+xml",
@@ -179,6 +180,7 @@ def convert(job_id, link, kind, quality):
         "noplaylist": True,
         "playlist_items": "1",  # for Instagram posts that hold several videos
         "socket_timeout": 20,
+        "js_runtimes": {"deno": {}, "quickjs": {}},  # YouTube needs one of these
         "quiet": True,
         "no_warnings": True,
         "noprogress": True,
@@ -304,17 +306,31 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(202, {"id": job_id})
 
 
+def quit_with_parent():
+    """The Mac app holds our stdin open, so its end means the app has gone."""
+    sys.stdin.buffer.read()
+    shutil.rmtree(WORK, ignore_errors=True)
+    os._exit(0)
+
+
 def main():
+    global PORT
+    in_mac_app = "--mac-app" in sys.argv
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             sys.exit(f"{tool} is missing. Install it with: brew install ffmpeg")
     url = f"http://localhost:{PORT}"
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        server = ThreadingHTTPServer(("127.0.0.1", 0 if in_mac_app else PORT), Handler)
+        PORT = server.server_port
     except OSError as e:
         sys.exit(f"Could not start on port {PORT} ({e.strerror}). Is it already running at {url}?")
-    DOWNLOADS.mkdir(exist_ok=True)
+    DOWNLOADS.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(WORK, ignore_errors=True)
+    if in_mac_app:
+        threading.Thread(target=quit_with_parent, daemon=True).start()
+        print(f"READY http://127.0.0.1:{PORT}/", flush=True)
+        server.serve_forever()
     print(f"Reeltone is running at {url}  (press Ctrl+C to stop)", flush=True)
     if "--no-browser" not in sys.argv:
         webbrowser.open(url)

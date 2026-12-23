@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reeltone</title>
+<meta name="description" content="Save a video or its sound from a YouTube or Instagram link.">
+<meta name="theme-color" content="#0b6b50">
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f3f5f4, #131716);
+    --panel: light-dark(#ffffff, #1c2220);
+    --text: light-dark(#17201d, #e8eeeb);
+    --muted: light-dark(#5a6863, #9aa9a3);
+    --line: light-dark(#cdd6d2, #35403c);
+    --accent: light-dark(#0b6b50, #58c9a2);
+    --on-accent: light-dark(#ffffff, #0d1f18);
+    --error: light-dark(#b3261e, #ff9b92);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: clamp(32px, 12vh, 120px) 20px 48px; }
+  header { display: flex; align-items: center; gap: 16px; margin-bottom: 32px; }
+  header img { width: 60px; height: 60px; flex: none; }
+  h1 { font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; margin: 0; }
+  header p { margin: 2px 0 0; color: var(--muted); }
+  .icon {
+    width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .field { position: relative; }
+  .field .icon { position: absolute; left: 14px; top: 13px; color: var(--muted); pointer-events: none; }
+  .type { color: var(--accent); }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input, select, button, .button { font: inherit; border-radius: 8px; min-height: 46px; }
+  #url, select {
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 0 12px;
+  }
+  #url { width: 100%; padding-left: 44px; }
+  fieldset { border: 0; margin: 16px 0 0; padding: 0; }
+  legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+  .choices { display: flex; gap: 12px; }
+  .choices label {
+    flex: 1; display: flex; align-items: center; gap: 10px; min-height: 46px; margin: 0; padding: 0 14px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer;
+  }
+  .choices label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .choices input { min-height: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .row { display: flex; gap: 12px; align-items: end; margin-top: 16px; }
+  .row > div { flex: 1; }
+  select { width: 100%; }
+  button, .button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0;
+    padding: 0 22px; background: var(--accent); color: var(--on-accent);
+    font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap;
+  }
+  button:hover, .button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .6; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+  .error { color: var(--error); }
+  #form-error { margin: 8px 0 0; }
+  #form-error:empty { display: none; }
+  ul { list-style: none; margin: 36px 0 0; padding: 0; }
+  li {
+    display: flex; gap: 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line);
+  }
+  .info { flex: 1; min-width: 0; }
+  .title { font-weight: 600; overflow-wrap: anywhere; }
+  .status { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .status.error { color: var(--error); }
+  progress { display: block; width: 100%; height: 6px; margin-top: 8px; accent-color: var(--accent); }
+  @media (max-width: 460px) {
+    .row { flex-direction: column; align-items: stretch; }
+    .choices .icon { display: none; }
+    li { flex-wrap: wrap; }
+    li .button { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<svg style="display:none">
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 3.9l-1.5 1.5M14 10a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 20.1l1.5-1.5"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 8.5v7l5.5-3.5z"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+</svg>
+<main>
+  <header>
+    <img src="/static/logo.svg" alt="">
+    <div>
+      <h1>Reeltone</h1>
+      <p>Save a video or its sound</p>
+    </div>
+  </header>
+  <form id="form" novalidate>
+    <label for="url">YouTube or Instagram link</label>
+    <div class="field">
+    <svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>
+    <input id="url" type="url" autocomplete="off" autofocus spellcheck="false"
+           placeholder="Paste a video or reel link" aria-describedby="form-error">
+    </div>
+    <p id="form-error" class="error" role="alert"></p>
+    <fieldset>
+      <legend>Save as</legend>
+      <div class="choices">
+        <label><input type="radio" name="kind" value="video" checked><svg class="icon" aria-hidden="true"><use href="#i-video"/></svg>Video (MP4)</label>
+        <label><input type="radio" name="kind" value="audio"><svg class="icon" aria-hidden="true"><use href="#i-audio"/></svg>Audio (MP3)</label>
+      </div>
+    </fieldset>
+    <div class="row">
+      <div>
+        <label for="quality">Quality</label>
+        <select id="quality"></select>
+      </div>
+      <button id="go">Get video</button>
+    </div>
+    <p class="hint">Save only videos you own or have permission to download.</p>
+  </form>
+  <ul id="jobs" aria-label="Downloads"></ul>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+const QUALITIES = {
+  video: [['1080', 'Up to 1080p, recommended'], ['720', 'Up to 720p'], ['480', 'Up to 480p, smallest file'],
+          ['best', 'Highest available, may need VLC to play']],
+  audio: [['192', '192 kbps, recommended'], ['128', '128 kbps, smallest file'], ['320', '320 kbps, largest file']],
+};
+const kind = () => document.querySelector('[name=kind]:checked').value;
+
+function showQualities() {
+  $('quality').replaceChildren(...QUALITIES[kind()].map(([value, text]) => new Option(text, value)));
+  $('go').textContent = kind() === 'video' ? 'Get video' : 'Get MP3';
+}
+document.querySelectorAll('[name=kind]').forEach(el => el.addEventListener('change', showQualities));
+showQualities();
+
+function make(tag, className, text = '') {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
+
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+function duration(s) {
+  s = Math.round(s || 0);
+  if (!s) return '';
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+function addRow(url, type) {
+  const li = document.createElement('li'), info = make('div', 'info');
+  const title = make('div', 'title', url), status = make('div', 'status', 'Looking up the video…');
+  const bar = document.createElement('progress');
+  bar.max = 100;
+  bar.setAttribute('aria-label', 'Progress');
+  info.append(title, status, bar);
+  const mark = icon(type);
+  mark.classList.add('type');
+  li.append(mark, info);
+  $('jobs').prepend(li);
+
+  const fail = message => {
+    bar.remove();
+    status.classList.add('error');
+    status.textContent = message;
+  };
+  const show = job => {
+    if (job.title) title.textContent = job.title;
+    if (job.status === 'downloading') {
+      bar.value = job.percent;
+      status.textContent = `Downloading, ${job.percent}%`;
+    } else if (job.status === 'converting') {
+      bar.removeAttribute('value');
+      status.textContent = job.kind === 'audio' ? 'Converting to MP3…' : 'Finishing the video…';
+    } else if (job.status === 'done') {
+      bar.remove();
+      status.textContent = [job.kind === 'audio' ? 'MP3' : 'MP4', duration(job.duration), `${(job.size / 1e6).toFixed(1)} MB`].filter(Boolean).join(' · ');
+      const link = make('a', 'button', 'Download');
+      link.prepend(icon('download'));
+      link.href = `/api/jobs/${job.id}/file`;
+      link.setAttribute('download', '');
+      li.append(link);
+    } else if (job.status === 'error') {
+      fail(job.error);
+    }
+  };
+  return { show, fail };
+}
+
+async function follow(id, row) {
+  for (let misses = 0; ;) {
+    try {
+      const res = await fetch(`/api/jobs/${id}`);
+      if (res.status === 404) return row.fail('The app was restarted. Paste this link again.');
+      const job = await res.json();
+      misses = 0;
+      row.show(job);
+      if (job.status === 'done' || job.status === 'error') return;
+    } catch {
+      if (++misses > 5) return row.fail('Lost contact with the app. Check that it is still running.');
+    }
+    await wait(600);
+  }
+}
+
+$('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const url = $('url').value.trim(), type = kind();
+  $('form-error').textContent = '';
+  if (!url) {
+    $('form-error').textContent = 'Paste a YouTube or Instagram link first.';
+    return $('url').focus();
+  }
+  $('go').disabled = true;
+  try {
+    const res = await fetch('/api/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, kind: type, quality: $('quality').value }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      $('form-error').textContent = data.error;
+    } else {
+      $('url').value = '';
+      follow(data.id, addRow(url, type));
+    }
+  } catch {
+    $('form-error').textContent = "Can't reach the app. Check that it is still running.";
+  } finally {
+    $('go').disabled = false;
+    $('url').focus();
+  }
+});
+</script>
+</body>
+</html>

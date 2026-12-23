@@ -9,7 +9,7 @@ A web app that runs on your computer. Paste a YouTube or Instagram link and save
 
 For Macs with an Apple chip and macOS 14 or later. Nothing else to install.
 
-1. Open `Reeltone-1.0.0.dmg` and drag Reeltone to Applications.
+1. Download the `.dmg` from the [latest release](https://github.com/Tejas-Wagh/reeltone/releases/latest), open it and drag Reeltone to Applications.
 2. Open Reeltone. macOS will say it can't verify it, because the app isn't registered with Apple.
 3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You do this once.
 
